@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Settings, MessageSquare, Download, Upload, Info, X, RefreshCw, BookOpen, ExternalLink } from 'lucide-react';
+import {
+  Settings,
+  MessageSquare,
+  HardDrive,
+  Info,
+  X,
+  RefreshCw,
+  BookOpen,
+  ExternalLink,
+  ChevronRight,
+} from 'lucide-react';
 import type { Language } from '../types';
 import { t } from '../i18n';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -8,12 +18,21 @@ interface Props {
   lang: Language;
   isOpen: boolean;
   onClose: () => void;
-  onImport: () => void;
-  onExport: () => void;
+  lastBackupAt: number | null;
+  showBackupReminder: boolean;
+  onOpenBackup: () => void;
   onShowTutorial: () => void;
 }
 
-export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onShowTutorial }: Props) {
+export function SettingsModal({
+  lang,
+  isOpen,
+  onClose,
+  lastBackupAt,
+  showBackupReminder,
+  onOpenBackup,
+  onShowTutorial,
+}: Props) {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
@@ -23,15 +42,22 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
 
   if (!isOpen) return null;
 
-  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.1';
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0';
+
+  const formatShortDate = (ts: number) =>
+    new Intl.DateTimeFormat(lang, {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(ts));
 
   const handleReportBug = () => {
     const subject = encodeURIComponent(t(lang, 'reportBugSubject'));
-    // Replace {version} and {lang}
-    let body = t(lang, 'reportBugBody');
-    body = body.replace('{version}', version).replace('{lang}', lang.toUpperCase());
+    const body = t(lang, 'reportBugBody')
+      .replace('{version}', version)
+      .replace('{lang}', lang.toUpperCase());
     const bodyEncoded = encodeURIComponent(body);
-    
+
     window.location.href = `mailto:support@dikr.app?subject=${subject}&body=${bodyEncoded}`;
   };
 
@@ -45,7 +71,7 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
         }
       }
     } catch (error) {
-      console.error('Erreur lors de la vérification de maj:', error);
+      console.error('Error checking for updates:', error);
     } finally {
       setTimeout(() => setIsCheckingUpdate(false), 1000);
     }
@@ -53,7 +79,7 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in">
-      <div 
+      <div
         className="bg-slate-800 w-full max-w-sm rounded-2xl shadow-2xl border border-slate-700 overflow-hidden flex flex-col max-h-[90vh]"
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
       >
@@ -63,9 +89,10 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
             <Settings size={20} className="text-blue-400" />
             <h2 className="font-semibold text-lg">{t(lang, 'settingsTitle')}</h2>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-full transition-colors"
+            aria-label={t(lang, 'close')}
           >
             <X size={20} />
           </button>
@@ -73,41 +100,64 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
 
         {/* Content */}
         <div className="p-4 overflow-y-auto flex flex-col gap-6">
-          
-          {/* Section: Sauvegarde */}
+          {/* Section: Sauvegarde & Transfert */}
           <div className="flex flex-col gap-2">
             <div className="text-xs font-semibold uppercase text-slate-500 mb-1">
-              Data
+              {t(lang, 'settingsDataSection')}
             </div>
-            <button 
-              onClick={() => { onExport(); onClose(); }}
-              className="flex items-center gap-3 w-full p-3 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 text-slate-200 transition-colors"
+            <button
+              onClick={() => {
+                onClose();
+                onOpenBackup();
+              }}
+              className="flex items-center gap-3 w-full p-3.5 rounded-xl bg-slate-700/40 hover:bg-slate-700/60 border border-slate-600/40 text-slate-200 transition-colors text-start"
             >
-              <Upload size={18} className="text-indigo-400" />
-              <span className="text-sm font-medium">{t(lang, 'exportData')}</span>
-            </button>
-            <button 
-              onClick={() => { onImport(); onClose(); }}
-              className="flex items-center gap-3 w-full p-3 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 text-slate-200 transition-colors"
-            >
-              <Download size={18} className="text-indigo-400" />
-              <span className="text-sm font-medium">{t(lang, 'importData')}</span>
+              <div className="relative p-2 rounded-lg bg-indigo-500/20 text-indigo-400 shrink-0">
+                <HardDrive size={18} />
+                {showBackupReminder && (
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-slate-800" />
+                )}
+              </div>
+              <div className="flex flex-col flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-white truncate">
+                    {t(lang, 'backupTransferTitle')}
+                  </span>
+                  {showBackupReminder && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 shrink-0">
+                      {t(lang, 'backupReminderBadge')}
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs text-slate-400 truncate mt-0.5">
+                  {lastBackupAt
+                    ? t(lang, 'backupLastDate', { date: formatShortDate(lastBackupAt) })
+                    : t(lang, 'backupTransferDesc')}
+                </span>
+              </div>
+              <ChevronRight
+                size={16}
+                className={`text-slate-500 shrink-0 ${lang === 'ar' ? 'rotate-180' : ''}`}
+              />
             </button>
           </div>
 
           {/* Section: Aide & Contact */}
           <div className="flex flex-col gap-2">
             <div className="text-xs font-semibold uppercase text-slate-500 mb-1">
-              Help & Support
+              {t(lang, 'settingsHelpSection')}
             </div>
-            <button 
-              onClick={() => { onShowTutorial(); onClose(); }}
+            <button
+              onClick={() => {
+                onShowTutorial();
+                onClose();
+              }}
               className="flex items-center gap-3 w-full p-3 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 text-slate-200 transition-colors"
             >
               <BookOpen size={18} className="text-emerald-400" />
               <span className="text-sm font-medium">{t(lang, 'showTutorial')}</span>
             </button>
-            <button 
+            <button
               onClick={handleReportBug}
               className="flex items-center gap-3 w-full p-3 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 text-slate-200 transition-colors"
             >
@@ -132,11 +182,12 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
                   src="https://tafsiria.com/favicon.png"
                   alt="Tafsiria"
                   className="w-full h-full object-cover"
-                  onError={(e) => {
+                  onError={e => {
                     const target = e.currentTarget;
                     target.style.display = 'none';
                     if (target.parentElement) {
-                      target.parentElement.innerHTML = '<span class="w-full h-full flex items-center justify-center text-white text-xs font-bold">T</span>';
+                      target.parentElement.innerHTML =
+                        '<span class="w-full h-full flex items-center justify-center text-white text-xs font-bold">T</span>';
                     }
                   }}
                 />
@@ -162,27 +213,30 @@ export function SettingsModal({ lang, isOpen, onClose, onImport, onExport, onSho
             </div>
 
             {needRefresh ? (
-               <div className="mt-2 p-3 rounded-xl bg-emerald-900/30 border border-emerald-500/30 flex flex-col gap-3">
-                 <p className="text-sm text-emerald-300 font-medium">{t(lang, 'updateAvailable')}</p>
-                 <button 
-                   onClick={() => updateServiceWorker(true)}
-                   className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors"
-                 >
-                   {t(lang, 'updateNow')}
-                 </button>
-               </div>
+              <div className="mt-2 p-3 rounded-xl bg-emerald-900/30 border border-emerald-500/30 flex flex-col gap-3">
+                <p className="text-sm text-emerald-300 font-medium">
+                  {t(lang, 'updateAvailable')}
+                </p>
+                <button
+                  onClick={() => updateServiceWorker(true)}
+                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors"
+                >
+                  {t(lang, 'updateNow')}
+                </button>
+              </div>
             ) : (
-              <button 
+              <button
                 onClick={handleCheckUpdate}
                 disabled={isCheckingUpdate}
                 className="flex items-center justify-center gap-2 w-full p-3 mt-1 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 text-slate-400 transition-colors disabled:opacity-50"
               >
-                <RefreshCw size={16} className={isCheckingUpdate ? "animate-spin" : ""} />
-                <span className="text-sm">{isCheckingUpdate ? "..." : t(lang, 'checkUpdate')}</span>
+                <RefreshCw size={16} className={isCheckingUpdate ? 'animate-spin' : ''} />
+                <span className="text-sm">
+                  {isCheckingUpdate ? '...' : t(lang, 'checkUpdate')}
+                </span>
               </button>
             )}
           </div>
-
         </div>
       </div>
     </div>

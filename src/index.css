@@ -12,11 +12,29 @@ body {
 }
 
 .font-quran {
-  font-family: 'Amiri Quran', serif;
+  font-family: 'Amiri Quran', 'Amiri', serif;
+  line-height: 2.15;
+}
+
+.font-arabic {
+  font-family: 'Amiri', serif;
+  line-height: 2;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* User select none for the main app to feel like native */
 #root {
   user-select: none;
-  -webkit-user-select: none; 
+  -webkit-user-select: none;
 }
