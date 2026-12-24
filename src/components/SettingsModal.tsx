@@ -14,6 +14,8 @@ import type { Language } from '../types';
 import { t } from '../i18n';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
+type UpdateStatus = 'idle' | 'checking' | 'installing' | 'upToDate' | 'error';
+
 interface Props {
   lang: Language;
   isOpen: boolean;
@@ -36,9 +38,22 @@ export function SettingsModal({
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration) return;
+      // Auto-check on app resume + hourly (installed PWAs are rarely "reloaded")
+      const check = () => {
+        if (document.visibilityState === 'visible' && navigator.onLine) {
+          registration.update().catch(() => {});
+        }
+      };
+      document.addEventListener('visibilitychange', check);
+      setInterval(check, 60 * 60 * 1000);
+    },
+  });
 
-  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
+  const isCheckingUpdate = updateStatus === 'checking' || updateStatus === 'installing';
 
   if (!isOpen) return null;
 
@@ -62,18 +77,52 @@ export function SettingsModal({
   };
 
   const handleCheckUpdate = async () => {
-    setIsCheckingUpdate(true);
+    setUpdateStatus('checking');
     try {
-      if ('serviceWorker' in navigator) {
-        const registration = await navigator.serviceWorker.getRegistration();
-        if (registration) {
-          await registration.update();
-        }
+      const registration =
+        'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+      if (!registration) {
+        setUpdateStatus('upToDate');
+        return;
       }
+      await registration.update();
+      const newWorker = registration.installing || registration.waiting;
+      if (!newWorker) {
+        setUpdateStatus('upToDate');
+        return;
+      }
+      // registerType 'autoUpdate' => skipWaiting + clientsClaim: reload once the new SW controls the page
+      setUpdateStatus('installing');
+      navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
+        once: true,
+      });
+      const onState = () => {
+        if (newWorker.state === 'activated') window.location.reload();
+        if (newWorker.state === 'redundant') setUpdateStatus('error');
+      };
+      newWorker.addEventListener('statechange', onState);
+      if (newWorker.state === 'installed') newWorker.postMessage({ type: 'SKIP_WAITING' });
+      onState();
     } catch (error) {
       console.error('Error checking for updates:', error);
+      setUpdateStatus('error');
+    }
+  };
+
+  // Last resort: drop SW + caches and reload from network (localStorage data is kept)
+  const handleForceUpdate = async () => {
+    setUpdateStatus('installing');
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
     } finally {
-      setTimeout(() => setIsCheckingUpdate(false), 1000);
+      window.location.reload();
     }
   };
 
@@ -232,9 +281,27 @@ export function SettingsModal({
               >
                 <RefreshCw size={16} className={isCheckingUpdate ? 'animate-spin' : ''} />
                 <span className="text-sm">
-                  {isCheckingUpdate ? '...' : t(lang, 'checkUpdate')}
+                  {updateStatus === 'installing'
+                    ? t(lang, 'updateInstalling')
+                    : isCheckingUpdate
+                      ? '...'
+                      : t(lang, 'checkUpdate')}
                 </span>
               </button>
+            )}
+
+            {(updateStatus === 'upToDate' || updateStatus === 'error') && (
+              <div className="flex flex-col items-center gap-1 text-xs">
+                <span className={updateStatus === 'error' ? 'text-rose-400' : 'text-emerald-400'}>
+                  {t(lang, updateStatus === 'error' ? 'updateError' : 'updateUpToDate')}
+                </span>
+                <button
+                  onClick={handleForceUpdate}
+                  className="text-slate-500 underline hover:text-slate-300"
+                >
+                  {t(lang, 'updateForce')}
+                </button>
+              </div>
             )}
           </div>
         </div>

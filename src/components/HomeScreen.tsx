@@ -269,10 +269,13 @@ export function HomeScreen({
         </div>
       </header>
 
-      <div className="flex items-center justify-between mb-4 animate-in fade-in">
+      <div
+        className="flex items-center justify-between mb-4 animate-in fade-in"
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      >
         <h2 className="text-lg font-semibold text-slate-200">
           {t(lang, 'myDikrs')}{' '}
-          <span className="text-slate-500 ml-2 text-sm font-normal">({dikrs.length})</span>
+          <span className="text-slate-500 ms-2 text-sm font-normal">({dikrs.length})</span>
         </h2>
         <button
           onClick={() => setIsAdding(true)}
@@ -322,23 +325,24 @@ export function HomeScreen({
                 className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-4 flex flex-col gap-4 relative group animate-in slide-in-from-bottom-2"
                 style={{ animationDelay: `${i * 40}ms`, animationFillMode: 'both' }}
               >
-                <div
-                  className="flex justify-between items-start gap-3"
-                  dir={lang === 'ar' ? 'rtl' : 'ltr'}
-                >
-                  <div className="flex flex-col gap-2 flex-1 min-w-0">
-                    <h3
-                      className="text-lg font-medium text-white leading-tight break-words"
-                      dir="auto"
-                    >
-                      {dikr.name}
-                    </h3>
+                <div className="flex flex-col gap-3" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                  {/* Title: full width, aligned with the UI language (bidi kept via dir=auto) */}
+                  <h3
+                    className={`text-lg font-medium text-white leading-snug break-words ${
+                      lang === 'ar' ? 'text-right' : 'text-left'
+                    }`}
+                    dir="auto"
+                  >
+                    {dikr.name}
+                  </h3>
 
+                  <div className="flex justify-between items-start gap-3">
+                  <div className="flex flex-col gap-2 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       {dikr.durationMs && (
                         <div className="text-xs text-slate-400 bg-slate-800/60 px-2 py-1 rounded-md inline-block border border-slate-700/30">
                           {t(lang, 'calibrated')}:{' '}
-                          <span className="font-mono text-slate-300 ml-1">
+                          <span className="font-mono text-slate-300 ms-1" dir="ltr">
                             {(dikr.durationMs / 1000).toFixed(1)}s
                           </span>
                         </div>
@@ -357,13 +361,13 @@ export function HomeScreen({
                           'today'
                         );
                         return s.count > 0 ? (
-                          <div className="flex items-center gap-2 flex-wrap" dir="ltr">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs font-medium text-blue-300 bg-blue-900/30 px-2 py-1 rounded-md">
                               {t(lang, 'todayCountShort')} {s.count}
                             </span>
                             {s.targetsReached > 0 && (
                               <span className="text-xs font-medium text-emerald-300 bg-emerald-900/30 px-2 py-1 rounded-md flex items-center">
-                                <Target size={10} className="mr-1" />
+                                <Target size={10} className="me-1" />
                                 {s.targetsReached}
                               </span>
                             )}
@@ -380,25 +384,28 @@ export function HomeScreen({
 
                   {/* Action buttons */}
                   <div className="flex gap-0.5 shrink-0 bg-slate-800/80 rounded-lg backdrop-blur p-1">
-                    {linkedAuthentic ? (
+                    {/* Sheet (source, translation) only exists for library-linked dikrs */}
+                    {linkedAuthentic && (
                       <button
                         type="button"
                         onClick={() => setInspectingDikr(linkedAuthentic)}
                         className="text-slate-400 hover:text-blue-400 transition-colors p-1.5"
                         title={t(lang, 'viewAuthenticSheet')}
+                        aria-label={t(lang, 'viewAuthenticSheet')}
                       >
                         <BookOpen size={16} />
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onStartHifdh(hifdhTargetId)}
-                        className="text-slate-400 hover:text-purple-400 transition-colors p-1.5"
-                        title={t(lang, 'memorizeHifdh')}
-                      >
-                        <Brain size={16} />
-                      </button>
                     )}
+                    {/* Hifdh works for both library (authentic id) and custom (custom:<id>) dikrs */}
+                    <button
+                      type="button"
+                      onClick={() => onStartHifdh(hifdhTargetId)}
+                      className="text-slate-400 hover:text-purple-400 transition-colors p-1.5"
+                      title={t(lang, 'memorizeHifdh')}
+                      aria-label={t(lang, 'memorizeHifdh')}
+                    >
+                      <Brain size={16} />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onViewHistory(dikr.id)}
@@ -442,6 +449,7 @@ export function HomeScreen({
                       <Trash2 size={16} />
                     </button>
                   </div>
+                  </div>
                 </div>
 
                 {!dikr.durationMs ? (
@@ -454,7 +462,7 @@ export function HomeScreen({
                     {t(lang, 'calibrateBtn')}
                   </button>
                 ) : (
-                  <div className="flex gap-2 mt-1">
+                  <div className="flex gap-2 mt-1" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
                     <button
                       type="button"
                       onClick={() => onStartSession(dikr.id, 'free')}
