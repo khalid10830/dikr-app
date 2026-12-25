@@ -420,6 +420,32 @@ export function clearPreImportSnapshot(
   }
 }
 
+/**
+ * iOS / iPadOS has no real "download" for web apps: a blob download is routed
+ * through the same share sheet / Quick Look as navigator.share. Offering both
+ * buttons there is redundant.
+ */
+export function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  // iPadOS 13+ reports itself as "Macintosh"
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
+/**
+ * Chrome (Android/desktop) only allows a fixed list of file extensions in
+ * navigator.share() (txt, pdf, images, audio, video...). `.json` is NOT in it:
+ * canShare() still returns true, but share() rejects with NotAllowedError.
+ * So outside iOS we share the backup as a plain-text `.txt` file (content is
+ * still JSON, the importer accepts both extensions).
+ */
+function getShareFileSpec(baseName: string): { name: string; type: string } {
+  return isIOSDevice()
+    ? { name: `${baseName}.json`, type: 'application/json' }
+    : { name: `${baseName}.txt`, type: 'text/plain' };
+}
+
 export function canUseNativeFileShare(): boolean {
   if (
     typeof navigator === 'undefined' ||
@@ -430,7 +456,8 @@ export function canUseNativeFileShare(): boolean {
     return false;
   }
   try {
-    const testFile = new File(['{}'], 'dikr-backup.json', { type: 'application/json' });
+    const spec = getShareFileSpec('dikr-backup');
+    const testFile = new File(['{}'], spec.name, { type: spec.type });
     return navigator.canShare({ files: [testFile] });
   } catch {
     return false;
@@ -441,14 +468,16 @@ export async function exportBackupFile(
   payload: BackupPayloadV2,
   method: 'share' | 'download',
   shareTitle: string = 'Dikr App Backup'
-): Promise<'shared' | 'downloaded' | 'cancelled'> {
+): Promise<'shared' | 'downloaded' | 'share-fallback' | 'cancelled'> {
   const dateStr = new Date(payload.exportedAt).toISOString().split('T')[0];
-  const fileName = `dikr-backup-${dateStr}.json`;
+  const baseName = `dikr-backup-${dateStr}`;
+  const fileName = `${baseName}.json`;
   const jsonText = JSON.stringify(payload, null, 2);
 
   if (method === 'share' && canUseNativeFileShare()) {
     try {
-      const file = new File([jsonText], fileName, { type: 'application/json' });
+      const spec = getShareFileSpec(baseName);
+      const file = new File([jsonText], spec.name, { type: spec.type });
       await navigator.share({
         title: shareTitle,
         files: [file],
@@ -467,9 +496,14 @@ export async function exportBackupFile(
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
-  return 'downloaded';
+  document.body.removeChild(a);
+  // Revoking synchronously can abort the download on some mobile browsers
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return method === 'share' ? 'share-fallback' : 'downloaded';
 }
 
 export function shouldShowBackupReminder(

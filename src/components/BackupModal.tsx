@@ -23,6 +23,7 @@ import {
   canUseNativeFileShare,
   exportBackupFile,
   hasPreImportSnapshot,
+  isIOSDevice,
   mergeBackupData,
   parseBackupJson,
   replaceWithBackupData,
@@ -64,6 +65,8 @@ export function BackupModal({
 
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0';
   const supportsShare = canUseNativeFileShare();
+  // On iOS, "download" opens the same share sheet anyway → no secondary link there
+  const showDownloadLink = supportsShare && !isIOSDevice();
 
   const formatDate = (ts: number) =>
     new Intl.DateTimeFormat(lang, {
@@ -82,7 +85,10 @@ export function BackupModal({
     const result = await exportBackupFile(payload, method, t(lang, 'backupTransferTitle'));
     if (result !== 'cancelled') {
       onMarkBackedUp(now);
-      setFeedback({ type: 'success', message: t(lang, 'backupExportSuccess') });
+      setFeedback({
+        type: 'success',
+        message: t(lang, result === 'share-fallback' ? 'backupShareFallback' : 'backupExportSuccess'),
+      });
     }
   };
 
@@ -172,6 +178,12 @@ export function BackupModal({
             <ShieldCheck size={16} className="text-emerald-400 shrink-0 mt-0.5" />
             <span>{t(lang, 'backupPrivacyNote')}</span>
           </div>
+
+          {!pendingImport && (
+            <p className="text-xs text-slate-300 leading-relaxed px-1">
+              {t(lang, 'backupSyncHint')}
+            </p>
+          )}
 
           {/* Feedback banner */}
           {feedback && (
@@ -287,17 +299,25 @@ export function BackupModal({
                   </button>
                 )}
 
-                <button
-                  onClick={() => handleExport('download')}
-                  className={`w-full py-3 px-4 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-                    supportsShare
-                      ? 'bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600/50'
-                      : 'bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-900/20'
-                  }`}
-                >
-                  <Download size={18} />
-                  <span>{t(lang, 'backupDownloadJson')}</span>
-                </button>
+                {showDownloadLink && (
+                  <button
+                    onClick={() => handleExport('download')}
+                    className="self-center py-1 px-2 text-xs text-slate-400 hover:text-slate-200 underline underline-offset-2 transition-colors flex items-center gap-1.5"
+                  >
+                    <Download size={14} />
+                    <span>{t(lang, 'backupDownloadLink')}</span>
+                  </button>
+                )}
+
+                {!supportsShare && (
+                  <button
+                    onClick={() => handleExport('download')}
+                    className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-blue-900/20"
+                  >
+                    <Download size={18} />
+                    <span>{t(lang, 'backupDownloadJson')}</span>
+                  </button>
+                )}
 
                 <p className="text-[11px] text-slate-400 text-center">
                   {lastBackupAt
@@ -316,7 +336,7 @@ export function BackupModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json,application/json"
+                  accept=".json,.txt,application/json,text/plain"
                   onChange={handleFileChange}
                   className="hidden"
                 />
