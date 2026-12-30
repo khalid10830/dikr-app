@@ -28,7 +28,6 @@ import { HistoryScreen } from './components/HistoryScreen';
 import { BottomNav } from './components/BottomNav';
 import { SettingsModal } from './components/SettingsModal';
 import { BackupModal } from './components/BackupModal';
-import { Analytics } from '@vercel/analytics/react';
 import { t } from './i18n';
 import { triggerVibration, triggerTargetReachedFeedback } from './utils/feedback';
 import { InstallBanner } from './components/InstallBanner';
@@ -557,7 +556,6 @@ function App() {
 
   return (
     <div className="flex flex-col items-center justify-start min-h-screen bg-slate-900 text-slate-50 w-full overflow-x-hidden relative font-sans">
-      <Analytics />
       <InstallBanner lang={lang} />
 
       {/* Floating Active Session Badge — raised to bottom-24 when BottomNav is displayed */}
