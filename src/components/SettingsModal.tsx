@@ -9,6 +9,7 @@ import {
   BookOpen,
   ExternalLink,
   ChevronRight,
+  ShieldCheck,
 } from 'lucide-react';
 import type { Language } from '../types';
 import { t } from '../i18n';
@@ -213,6 +214,15 @@ export function SettingsModal({
               <MessageSquare size={18} className="text-rose-400" />
               <span className="text-sm font-medium">{t(lang, 'reportBug')}</span>
             </button>
+            <a
+              href={`/privacy.html#${lang}`}
+              target="_blank"
+              rel="noopener"
+              className="flex items-center gap-3 w-full p-3 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 text-slate-200 transition-colors"
+            >
+              <ShieldCheck size={18} className="text-blue-400" />
+              <span className="text-sm font-medium">{t(lang, 'privacyPolicy')}</span>
+            </a>
           </div>
 
           {/* Section: Sister Apps */}

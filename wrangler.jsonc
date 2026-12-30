@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dikr-app",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-06-15",
+  "keep_vars": true,
+  // Le site est construit ici, quel que soit le réglage de build dans Cloudflare.
+  "build": { "command": "npm run build" },
+  // Pas de journal d'invocation : il contiendrait l'adresse IP (politique de confidentialité).
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // Les fichiers du site sont servis sans passer par le Worker ; seul /api/ l'appelle.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Compteur de temps d'ouverture. Sans identifiant : Cloudflare crée la base au premier déploiement.
+  // Le backoffice la retrouve par ce nom : ne pas le changer.
+  "d1_databases": [{ "binding": "METRICS_DB", "database_name": "dikr-metrics" }]
+}

@@ -28,7 +28,6 @@ import { HistoryScreen } from './components/HistoryScreen';
 import { BottomNav } from './components/BottomNav';
 import { SettingsModal } from './components/SettingsModal';
 import { BackupModal } from './components/BackupModal';
-import { Analytics } from '@vercel/analytics/react';
 import { t } from './i18n';
 import { triggerVibration, triggerTargetReachedFeedback } from './utils/feedback';
 import { InstallBanner } from './components/InstallBanner';
@@ -41,6 +40,7 @@ import {
 } from './utils/storage';
 import { LAST_BACKUP_AT_KEY, shouldShowBackupReminder } from './utils/backup';
 import { getDueHifdhItems } from './utils/hifdh';
+import { startOpenTime } from './utils/openTime';
 
 const baseDikrs: DikrItem[] = [];
 const BOTTOM_NAV_SCREENS: readonly Screen[] = ['home', 'library', 'hifdh', 'history'];
@@ -155,6 +155,13 @@ function App() {
   const [isTimerRunning, setIsTimerRunning] = useState(
     initialSavedSession ? initialSavedSession.isTimerRunning : false
   );
+
+  // Temps d'ouverture anonyme : une séance rythmée compte même sans toucher l'écran.
+  const isTimerRunningRef = useRef(isTimerRunning);
+  useEffect(() => {
+    isTimerRunningRef.current = isTimerRunning;
+  }, [isTimerRunning]);
+  useEffect(() => startOpenTime(() => isTimerRunningRef.current), []);
   const [elapsedTime, setElapsedTime] = useState(
     initialSavedSession ? initialSavedSession.elapsedTime : 0
   );
@@ -549,7 +556,6 @@ function App() {
 
   return (
     <div className="flex flex-col items-center justify-start min-h-screen bg-slate-900 text-slate-50 w-full overflow-x-hidden relative font-sans">
-      <Analytics />
       <InstallBanner lang={lang} />
 
       {/* Floating Active Session Badge — raised to bottom-24 when BottomNav is displayed */}
