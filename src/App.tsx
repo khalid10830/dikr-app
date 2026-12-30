@@ -41,6 +41,7 @@ import {
 } from './utils/storage';
 import { LAST_BACKUP_AT_KEY, shouldShowBackupReminder } from './utils/backup';
 import { getDueHifdhItems } from './utils/hifdh';
+import { startOpenTime } from './utils/openTime';
 
 const baseDikrs: DikrItem[] = [];
 const BOTTOM_NAV_SCREENS: readonly Screen[] = ['home', 'library', 'hifdh', 'history'];
@@ -155,6 +156,13 @@ function App() {
   const [isTimerRunning, setIsTimerRunning] = useState(
     initialSavedSession ? initialSavedSession.isTimerRunning : false
   );
+
+  // Temps d'ouverture anonyme : une séance rythmée compte même sans toucher l'écran.
+  const isTimerRunningRef = useRef(isTimerRunning);
+  useEffect(() => {
+    isTimerRunningRef.current = isTimerRunning;
+  }, [isTimerRunning]);
+  useEffect(() => startOpenTime(() => isTimerRunningRef.current), []);
   const [elapsedTime, setElapsedTime] = useState(
     initialSavedSession ? initialSavedSession.elapsedTime : 0
   );
